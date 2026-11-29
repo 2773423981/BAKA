@@ -50,7 +50,29 @@ const specCollection = defineCollection({
 		description: z.string().optional().default(""),
 	}).passthrough(),
 });
+/**
+ * 学习记录集合
+ * 一条记录 = 一个知识点 + 一个能自测的问题
+ * 复习日期写在 reviews 里，没想起来的日期同时记到 fails 里
+ */
+const studyCollection = defineCollection({
+	loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/study" }),
+	schema: z.object({
+		title: z.string(),
+		question: z.string(),
+		subject: z.enum(["math", "physics", "chemistry", "biology", "algo"]),
+		chapter: z.string().optional().default(""),
+		date: z.coerce.date(),
+		source: z.string().optional().default(""),
+		tags: z.array(z.string()).optional().default([]),
+		reviews: z.array(z.coerce.date()).optional().default([]),
+		fails: z.array(z.coerce.date()).optional().default([]),
+		draft: z.boolean().optional().default(false),
+	}),
+});
+
 export const collections = {
 	posts: postsCollection,
 	spec: specCollection,
+	study: studyCollection,
 };

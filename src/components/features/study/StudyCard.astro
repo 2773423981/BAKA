@@ -1,0 +1,171 @@
+---
+import { Icon } from "astro-icon/components";
+
+import { getStudySubject, type StudySubject } from "@constants/study";
+import { toDateKey, nextReviewKey, isDue, reviewStreak } from "@utils/study-utils";
+
+interface Props {
+	entry: {
+		id: string;
+		data: {
+			title: string;
+			question: string;
+			subject: StudySubject;
+			chapter?: string;
+			date: Date;
+			source?: string;
+			tags?: string[];
+			reviews?: Date[];
+			fails?: Date[];
+		};
+	};
+	today: string;
+}
+
+const { entry, today } = Astro.props;
+
+const subject = getStudySubject(entry.data.subject);
+const nextReview = nextReviewKey(entry);
+const due = isDue(entry, today);
+const streak = reviewStreak(entry);
+const reviewCount = entry.data.reviews?.length ?? 0;
+const anchor = `entry-${entry.id.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
+const tags = entry.data.tags ?? [];
+---
+
+<article
+	id={anchor}
+	data-next-review={nextReview}
+	data-subject={entry.data.subject}
+	class:list={[
+		"study-card group relative bg-transparent rounded-xl border border-black/10 dark:border-white/10 overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 scroll-mt-24",
+		{ "is-due": due },
+	]}
+>
+	<div class="p-5">
+		<!-- 科目 + 复习状态 -->
+		<div class="flex items-start justify-between gap-3 mb-2">
+			<span
+				class="inline-flex items-center gap-1 h-6 px-2 rounded-lg text-xs font-medium"
+				style={`background: ${subject.color}1a; color: ${subject.color};`}
+			>
+				<Icon name={subject.icon} class="text-sm" />
+				{subject.label}
+			</span>
+
+			<span class="flex items-center gap-2 shrink-0">
+				<span class="due-flag items-center gap-1 h-6 px-2 rounded-lg text-xs bg-orange-500/10 text-orange-500">
+					<Icon name="material-symbols:notification-important" class="text-sm" />
+					该复习了
+				</span>
+				<span class="text-xs text-black/40 dark:text-white/40" title="下次复习">
+					{nextReview}
+				</span>
+			</span>
+		</div>
+
+		<!-- 知识点名 -->
+		<h3 class="text-base md:text-lg font-bold text-black/90 dark:text-white/90 leading-snug">
+			{entry.data.title}
+		</h3>
+
+		<!-- 自测问题 -->
+		<p
+			class="mt-2 text-sm text-black/75 dark:text-white/75 leading-relaxed pl-3 border-l-2"
+			style={`border-color: ${subject.color}66;`}
+		>
+			{entry.data.question}
+		</p>
+
+		<!-- 来源 / 章节 -->
+		{
+			(entry.data.chapter || entry.data.source) && (
+				<p class="mt-2 text-xs text-black/40 dark:text-white/40 truncate">
+					{entry.data.chapter}
+					{entry.data.chapter && entry.data.source ? " · " : ""}
+					{entry.data.source}
+				</p>
+			)
+		}
+
+		<!-- 正文：默认折叠，逼自己先想一遍 -->
+		<details class="study-details mt-3">
+			<summary
+				class="cursor-pointer select-none inline-flex items-center gap-1 text-xs text-[var(--primary)] hover:opacity-80"
+			>
+				<Icon name="material-symbols:expand-more" class="text-sm details-chevron" />
+				<span class="label-open">先想一遍，再看答案</span>
+				<span class="label-close">收起</span>
+			</summary>
+			<div
+				class="mt-3 pt-3 border-t border-black/5 dark:border-white/5 prose dark:prose-invert prose-base !max-w-none custom-md markdown-content"
+			>
+				<slot />
+			</div>
+		</details>
+
+		<!-- 底部元信息 -->
+		<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-black/40 dark:text-white/40">
+			<span class="inline-flex items-center gap-1">
+				<Icon name="material-symbols:calendar-today" class="text-sm" />
+				{toDateKey(entry.data.date)}
+			</span>
+			<span class="inline-flex items-center gap-1">
+				<Icon name="material-symbols:history" class="text-sm" />
+				复习 {reviewCount} 次
+			</span>
+			{
+				streak > 0 && (
+					<span class="inline-flex items-center gap-1">
+						<Icon name="material-symbols:local-fire-department" class="text-sm" />
+						连对 {streak}
+					</span>
+				)
+			}
+			{tags.map((tag: string) => <span class="opacity-70">#{tag}</span>)}
+		</div>
+	</div>
+</article>
+
+<style>
+	.study-card.filtered-out {
+		display: none;
+	}
+
+	.study-card:target {
+		box-shadow: 0 0 0 2px var(--primary);
+	}
+
+	/* 待复习的卡片默认不显示标记，交给客户端按「今天」点亮 */
+	.due-flag {
+		display: none;
+	}
+
+	.study-card.is-due .due-flag {
+		display: inline-flex;
+	}
+
+	.study-details > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.study-details > summary {
+		list-style: none;
+	}
+
+	.study-details[open] .details-chevron {
+		transform: rotate(180deg);
+	}
+
+	.study-details[open] .label-open {
+		display: none;
+	}
+
+	.study-details:not([open]) .label-close {
+		display: none;
+	}
+
+	.details-chevron {
+		transition: transform 0.2s ease;
+	}
+</style>

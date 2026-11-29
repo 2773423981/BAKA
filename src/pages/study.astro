@@ -1,0 +1,202 @@
+---
+import { getCollection, render } from "astro:content";
+
+import { FilterTabs } from "@components/atoms/filter-tabs";
+import { StudyCard } from "@components/features/study";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { Icon } from "astro-icon/components";
+
+import { STUDY_SUBJECTS } from "../constants/study";
+import { siteConfig } from "../config";
+import {
+	countBySubject,
+	dueCount,
+	sortByReview,
+	todayKey,
+} from "../utils/study-utils";
+
+if (!siteConfig.featurePages.study) {
+	return Astro.redirect("/404/");
+}
+
+const tzOffset = siteConfig.timeZone ?? 8;
+const today = todayKey(tzOffset);
+
+const entries = sortByReview(
+	(await getCollection("study")).filter((entry) => !entry.data.draft),
+	today,
+);
+const due = dueCount(entries, today);
+const counts = countBySubject(entries);
+
+// 先把所有正文渲染好，避免在模板里 await
+const rendered = await Promise.all(
+	entries.map(async (entry) => {
+		const { Content } = await render(entry);
+		return { entry, Content };
+	}),
+);
+
+const subjectsInUse = STUDY_SUBJECTS.filter((subject) =>
+	counts.has(subject.id),
+);
+const filterTabs = [
+	{
+		value: "all",
+		label: "全部",
+		icon: "material-symbols:apps",
+		count: entries.length,
+	},
+	...subjectsInUse.map((subject) => ({
+		value: subject.id,
+		label: subject.label,
+		icon: subject.icon,
+		count: counts.get(subject.id) ?? 0,
+	})),
+];
+
+const title = "学习记录";
+const subtitle = "数理化生和算法的小笔记喵（ai辅助学习太好用了你们知道吗）";
+---
+
+<MainGridLayout title={title} description={subtitle}>
+	<script is:inline src="/js/filter-tabs-handler.js"></script>
+
+	<div
+		data-study-root
+		data-tz-offset={tzOffset}
+		class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32"
+	>
+		<div class="card-base z-10 relative w-full overflow-hidden">
+			<!-- 顶部 -->
+			<div class="px-6 sm:px-9 py-6">
+				<div
+					class="rounded-xl bg-gradient-to-r from-[var(--primary)] to-[var(--primary-dark,var(--primary))] p-5 sm:p-6"
+				>
+					<div class="flex items-center justify-between gap-4">
+						<div class="min-w-0">
+							<h1
+								class="text-2xl sm:text-3xl font-bold text-white mb-1 drop-shadow-sm truncate"
+							>
+								{title}
+							</h1>
+							<p
+								class="text-sm sm:text-base text-white/80 truncate"
+							>
+								{subtitle}
+							</p>
+						</div>
+						<div
+							class="shrink-0 flex items-center gap-6 text-center"
+						>
+							<div>
+								<span
+									class="block text-2xl sm:text-3xl font-bold text-white drop-shadow-sm"
+									>{entries.length}</span
+								>
+								<span
+									class="block text-xs sm:text-sm text-white/70"
+									>条记录</span
+								>
+							</div>
+							<div>
+								<span
+									data-due-count
+									class="block text-2xl sm:text-3xl font-bold text-white drop-shadow-sm"
+									>{due}</span
+								>
+								<span
+									class="block text-xs sm:text-sm text-white/70"
+									>待复习</span
+								>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- 内容 -->
+			<div class="px-6 sm:px-9 pt-2 pb-6">
+				{
+					filterTabs.length > 1 && (
+						<div class="mb-6">
+							<FilterTabs tabs={filterTabs} dataAttr="subject" />
+						</div>
+					)
+				}
+
+				<div id="study-list" class="space-y-4">
+					{
+						rendered.map(({ entry, Content }) => (
+							<StudyCard entry={entry} today={today}>
+								<Content />
+							</StudyCard>
+						))
+					}
+				</div>
+
+				<div id="no-results" class="hidden text-center py-16">
+					<Icon
+						name="material-symbols:filter-alt-off"
+						class="text-6xl text-black/15 dark:text-white/15 mb-4"
+					/>
+					<p class="text-black/40 dark:text-white/40 text-lg">
+						这个科目还没有记录喵
+					</p>
+				</div>
+
+				{
+					entries.length === 0 && (
+						<div class="text-center py-16">
+							<Icon
+								name="material-symbols:school"
+								class="text-6xl text-black/15 dark:text-white/15 mb-4"
+							/>
+							<h3 class="text-lg font-medium text-black/90 dark:text-white/90 mb-2">
+								还没有记录喵
+							</h3>
+							<p class="text-sm text-black/50 dark:text-white/50">
+								在 src/content/study/ 下新建一个 md 就算一条
+							</p>
+						</div>
+					)
+				}
+			</div>
+		</div>
+	</div>
+
+	<script>
+		function refreshStudyDue() {
+			const root = document.querySelector("[data-study-root]");
+			if (!root) return;
+
+			const offset = Number(root.getAttribute("data-tz-offset") || "8");
+			const today = new Date(Date.now() + offset * 60 * 60 * 1000)
+				.toISOString()
+				.slice(0, 10);
+
+			let due = 0;
+			root.querySelectorAll("[data-next-review]").forEach((card) => {
+				const isDue =
+					(card.getAttribute("data-next-review") || "") <= today;
+				card.classList.toggle("is-due", isDue);
+				if (isDue) due += 1;
+			});
+
+			const counter = root.querySelector("[data-due-count]");
+			if (counter) counter.textContent = String(due);
+		}
+
+		// Swup 换页后脚本不会自动重跑，所以监听 astro:page-load
+		if (!document.documentElement.dataset.studyDueBound) {
+			document.documentElement.dataset.studyDueBound = "true";
+			document.addEventListener("astro:page-load", refreshStudyDue);
+			document.addEventListener("visibilitychange", () => {
+				if (document.visibilityState === "visible") refreshStudyDue();
+			});
+			// 页面长时间开着时，跨过零点也能更新「待复习」状态
+			window.setInterval(refreshStudyDue, 60_000);
+		}
+		refreshStudyDue();
+	</script>
+</MainGridLayout>

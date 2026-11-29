@@ -1,4 +1,4 @@
-﻿import type {
+import type {
 	AnnouncementConfig,
 	CommentConfig,
 	ExpressiveCodeConfig,
@@ -48,6 +48,7 @@ export const siteConfig: SiteConfig = {
 		timeline: false, // 时间线页面开关
 		albums: true, // 相册页面开关
 		devices: true, // 设备页面开关
+		study: true, // 学习记录页面开关
 	},
 
 	// 顶栏标题配置
@@ -287,6 +288,11 @@ export const navBarConfig: NavBarConfig = {
 					name: "Diary",
 					url: "/diary/",
 					icon: "material-symbols:book",
+				},
+				{
+					name: "Study",
+					url: "/study/",
+					icon: "material-symbols:school",
 				},
 				{
 					name: "Gallery",
