@@ -2,7 +2,7 @@
 import { Icon } from "astro-icon/components";
 
 import { getStudySubject, type StudySubject } from "@constants/study";
-import { toDateKey, nextReviewKey, isDue, reviewStreak } from "@utils/study-utils";
+import { toDateKey, nextReviewKey, isDue, reviewStreak, renderStudyMath } from "@utils/study-utils";
 
 interface Props {
 	entry: {
@@ -31,6 +31,8 @@ const streak = reviewStreak(entry);
 const reviewCount = entry.data.reviews?.length ?? 0;
 const anchor = `entry-${entry.id.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
 const tags = entry.data.tags ?? [];
+const titleHtml = renderStudyMath(entry.data.title);
+const questionHtml = renderStudyMath(entry.data.question);
 ---
 
 <article
@@ -65,17 +67,17 @@ const tags = entry.data.tags ?? [];
 		</div>
 
 		<!-- 知识点名 -->
-		<h3 class="text-base md:text-lg font-bold text-black/90 dark:text-white/90 leading-snug">
-			{entry.data.title}
-		</h3>
+		<h3
+			class="text-base md:text-lg font-bold text-black/90 dark:text-white/90 leading-snug"
+			set:html={titleHtml}
+		/>
 
 		<!-- 自测问题 -->
 		<p
 			class="mt-2 text-sm text-black/75 dark:text-white/75 leading-relaxed pl-3 border-l-2"
 			style={`border-color: ${subject.color}66;`}
-		>
-			{entry.data.question}
-		</p>
+			set:html={questionHtml}
+		/>
 
 		<!-- 来源 / 章节 -->
 		{

@@ -1,3 +1,5 @@
+import katex from "katex";
+
 import {
 	REVIEW_INTERVALS,
 	type StudySubject,
@@ -91,4 +93,47 @@ export function countBySubject(entries: StudyEntryLike[]): Map<StudySubject, num
 		counts.set(entry.data.subject, (counts.get(entry.data.subject) ?? 0) + 1);
 	}
 	return counts;
+}
+
+function escapeHtml(value: string): string {
+	return value.replace(
+		/[&<>"']/g,
+		(ch) =>
+			({
+				"&": "&amp;",
+				"<": "&lt;",
+				">": "&gt;",
+				'"': "&quot;",
+				"'": "&#39;",
+			})[ch] ?? ch,
+	);
+}
+
+/** 把 frontmatter 里的 $...$ / $$...$$ 渲染成 KaTeX HTML，其余文本转义 */
+export function renderStudyMath(text: string): string {
+	const pattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+	let result = "";
+	let lastIndex = 0;
+
+	for (const match of text.matchAll(pattern)) {
+		const index = match.index ?? 0;
+		const displayMode = match[1] !== undefined;
+		const expression = displayMode ? match[1] : match[2];
+
+		result += escapeHtml(text.slice(lastIndex, index));
+
+		try {
+			result += katex.renderToString(expression, {
+				throwOnError: false,
+				displayMode,
+			});
+		} catch {
+			result += escapeHtml(match[0]);
+		}
+
+		lastIndex = index + match[0].length;
+	}
+
+	result += escapeHtml(text.slice(lastIndex));
+	return result;
 }
